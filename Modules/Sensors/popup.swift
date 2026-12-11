@@ -206,6 +206,19 @@ internal class Popup: PopupWrapper {
         })
     }
     
+    internal func setFanCurveStatus(_ status: FanCurveController.Status?) {
+        let text = status.map { status -> String in
+            let temp = "\(Int(status.temp.rounded()))"
+            guard let speed = status.speed else {
+                return localizedString("Fan curve: below first row at %0 °C", temp)
+            }
+            return localizedString("Fan curve: %0 % at %1 °C", "\(speed)", temp)
+        }
+        DispatchQueue.main.async {
+            self.fanViews.values.forEach { $0.setCurveStatus(text) }
+        }
+    }
+    
     private func renderSensors(_ values: [Sensor_p]) {
         values.forEach { (s: Sensor_p) in
             switch self.list[s.key] {
@@ -547,6 +560,8 @@ internal class FanView: NSStackView {
     
     private var speedView: FanSpeedView? = nil
     private var sliderValueField: NSTextField? = nil
+    private var curveStatusView: NSTextField? = nil
+    private var curveStatus: String? = nil
     
     private var slider: NSSlider? = nil
     private var modeButtons: ModeButtons? = nil
@@ -621,6 +636,7 @@ internal class FanView: NSStackView {
         self.helperView = self.noHelper()
         self.controlView = self.control()
         self.buttonsView = self.mode()
+        self.curveStatusView = self.curveStatusField()
         let speedView = FanSpeedView(self.fan, width: self.frame.width, format: self.fanValue)
         self.speedView = speedView
         self.addArrangedSubview(speedView)
@@ -633,6 +649,7 @@ internal class FanView: NSStackView {
         self.helperView = nil
         self.controlView = nil
         self.buttonsView = nil
+        self.curveStatusView = nil
         self.speedView = nil
         self.sliderValueField = nil
         self.slider = nil
@@ -1058,6 +1075,28 @@ internal class FanView: NSStackView {
         }
     }
     
+    private var showsCurveStatus: Bool {
+        self.curveStatus != nil && self.controlState && self.helperInstalled && self.fan.mode.isAutomatic
+    }
+    
+    private func curveStatusField() -> NSTextField {
+        let field = TextView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 16))
+        field.heightAnchor.constraint(equalToConstant: field.frame.height).isActive = true
+        field.font = NSFont.systemFont(ofSize: 11, weight: .regular)
+        field.textColor = .secondaryLabelColor
+        return field
+    }
+    
+    public func setCurveStatus(_ status: String?) {
+        self.curveStatus = status
+        guard let view = self.curveStatusView else { return }
+        if (view.superview != nil) == self.showsCurveStatus {
+            view.stringValue = status ?? ""
+        } else {
+            self.setupControls(self.helperInstalled)
+        }
+    }
+    
     private func setupControls(_ isInstalled: Bool? = nil) {
         let helperState = isInstalled ?? SMCHelper.shared.isInstalled
         self.helperInstalled = helperState
@@ -1082,6 +1121,12 @@ internal class FanView: NSStackView {
                     self.addArrangedSubview(v)
                 }
             }
+        }
+        
+        self.curveStatusView?.removeFromSuperview()
+        if self.showsCurveStatus, let v = self.curveStatusView {
+            v.stringValue = self.curveStatus ?? ""
+            self.insertArrangedSubview(v, at: 1)
         }
         
         let h = self.arrangedSubviews.map({ $0.bounds.height }).reduce(0, +)

@@ -18,6 +18,7 @@ public class Sensors: Module {
     private let settingsView: Settings
     private let portalView: Portal
     private let notificationsView: Notifications
+    private let fanCurve = FanCurveController()
     
     private var fanValueState: FanValue {
         FanValue(rawValue: Store.shared.string(key: "\(self.config.name)_fanValue", defaultValue: "percentage")) ?? .percentage
@@ -88,6 +89,7 @@ public class Sensors: Module {
     }
     
     public override func willTerminate() {
+        self.fanCurve.stop()
         guard SMCHelper.shared.isActive(), let reader = self.sensorsReader else { return }
         
         reader.list.sensors.filter({ $0 is Fan }).forEach { (s: Sensor_p) in
@@ -102,12 +104,16 @@ public class Sensors: Module {
     private func usageCallback(_ raw: Sensors_List?) {
         guard let value = raw, self.enabled else { return }
         
+        self.fanCurve.update(value.sensors)
+        self.popupView.setFanCurveStatus(self.fanCurve.status)
+        
         self.popupView.usageCallback(value.sensors)
         self.portalView.usageCallback(value.sensors)
         self.notificationsView.usageCallback(value.sensors)
         
         let activeWidgets = self.menuBar.widgets.filter{ $0.isActive }
-        self.sensorsReader?.sleepMode(state: activeWidgets.contains(where: {$0.item is Label}) && activeWidgets.count == 1)
+        // The fan curve needs every reading.
+        self.sensorsReader?.sleepMode(state: activeWidgets.contains(where: {$0.item is Label}) && activeWidgets.count == 1 && !self.fanCurve.isEnabled)
         
         activeWidgets.forEach { (w: SWidget) in
             switch w.item {

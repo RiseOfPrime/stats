@@ -30,6 +30,7 @@ internal class Settings: NSStackView, Settings_v {
     private let title: String
     private var list: [Sensor_p] = []
     private var sensorsPrefs: PreferencesSection?
+    private let fanCurveSettings = FanCurveSettings()
     private var selectedSensor: String = "Average System Total"
     
     public init(_ module: ModuleType) {
@@ -92,6 +93,8 @@ internal class Settings: NSStackView, Settings_v {
         let sensorsPrefs = PreferencesSection(sensorsRows)
         self.sensorsPrefs = sensorsPrefs
         self.addArrangedSubview(sensorsPrefs)
+        
+        self.addArrangedSubview(self.fanCurveSettings.section)
     }
     
     required init?(coder: NSCoder) {
@@ -101,6 +104,7 @@ internal class Settings: NSStackView, Settings_v {
     public override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         self.load(widgets: self.widgets)
+        self.fanCurveSettings.recheckHelper()
     }
     
     public func load(widgets: [widget_t]) {
@@ -167,6 +171,7 @@ internal class Settings: NSStackView, Settings_v {
         guard let list else { return }
         self.list = self.unknownSensorsState ? list : list.filter({ $0.group != .unknown })
         self.load(widgets: self.widgets)
+        self.fanCurveSettings.setSensors(list)
     }
     
     @objc private func toggleSensor(_ sender: NSControl) {
